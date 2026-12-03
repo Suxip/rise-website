@@ -117,3 +117,9 @@
 @media (prefers-reduced-motion: reduce) {
   .category-flashcard-inner { transition: none; }
 }
+
+/* Experimental crayon marginalia, isolated to the aesthetic branch. */
+.aesthetic-layout main { position: relative; isolation: isolate; }
+.aesthetic-layout main::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background-image: url("/crayon-margins.png"); background-repeat: repeat-y; background-position: center top; background-size: max(100%, 1200px) auto; opacity: .55; }
+.aesthetic-layout main > section:first-child { background-color: transparent; }
+@media (max-width: 767px) { .aesthetic-layout main::before { opacity: .25; background-size: 1000px auto; } }
