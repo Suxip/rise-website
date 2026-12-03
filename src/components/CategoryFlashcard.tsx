@@ -26,7 +26,7 @@ export default function CategoryFlashcard({ category, label, dark, program }: {
   return (
     <div className="category-flashcard group min-h-64 md:min-h-72 rounded-[2rem] text-left"
       tabIndex={0} role="group" aria-label={`${label}: focus or tap to reveal a program spotlight`}
-      onMouseEnter={() => { clearHover(); hoverTimer.current = setTimeout(() => setFlipped(true), 150); }}
+      onMouseEnter={() => { clearHover(); hoverTimer.current = setTimeout(() => setFlipped(true), 350); }}
       onMouseLeave={() => { clearHover(); setFlipped(false); }}
       onFocus={(event) => { if (event.target.matches(":focus-visible")) { clearHover(); setFlipped(true); } }}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFlipped(false); }}
