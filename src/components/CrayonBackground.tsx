@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useState, type CSSProperties } from "react";
 import { useLocation } from "react-router-dom";
 
 const DRAWINGS = {
@@ -23,7 +23,7 @@ const PLACEMENTS = [
 export default function CrayonBackground() {
   const { pathname } = useLocation();
   const [layout, setLayout] = useState<{ width: number; height: number; blocked: { left: number; top: number; right: number; bottom: number }[] }>();
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pathname !== "/") { setLayout(undefined); return; }
     const main = document.querySelector("main");
     if (!main) return;
@@ -42,6 +42,9 @@ export default function CrayonBackground() {
     measure();
     return () => observer.disconnect();
   }, [pathname]);
+  // Never paint the fallback percentage positions on the homepage. Measure
+  // synchronously before the browser paints, including after route changes.
+  if (pathname === "/" && !layout) return null;
   const occupied = layout ? [...layout.blocked] : [];
   // A small page-specific offset avoids the same arrangement on every route.
   const offset = pathname.length % 5;
