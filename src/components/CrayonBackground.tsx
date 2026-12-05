@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useLocation } from "react-router-dom";
 
 const DRAWINGS = {
@@ -22,15 +22,46 @@ const PLACEMENTS = [
 
 export default function CrayonBackground() {
   const { pathname } = useLocation();
+  const [cardArea, setCardArea] = useState<{ top: number; bottom: number; height: number; width: number }>();
+  useEffect(() => {
+    if (pathname !== "/") { setCardArea(undefined); return; }
+    const main = document.querySelector("main");
+    const grid = document.querySelector('[aria-label="Browse federal programs by category"] > div');
+    if (!main || !grid) return;
+    const measure = () => {
+      const mainRect = main.getBoundingClientRect();
+      const rect = grid.getBoundingClientRect();
+      setCardArea({ top: rect.top - mainRect.top, bottom: rect.bottom - mainRect.top, height: mainRect.height, width: mainRect.width });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(main); observer.observe(grid); measure();
+    return () => observer.disconnect();
+  }, [pathname]);
+  let relocated = 0;
   // A small page-specific offset avoids the same arrangement on every route.
   const offset = pathname.length % 5;
   return <div className="crayon-scatter" aria-hidden="true">
     {PLACEMENTS.map(([name, left, top, width, rotation], index) => {
       const [x, y, cropWidth, cropHeight] = DRAWINGS[name];
-      const scale = width / cropWidth;
+      let drawingWidth = width as number;
+      let drawingLeft: string = `${left + (index % 2 ? -offset : offset)}%`;
+      let drawingTop: string = `${top}%`;
+      if (pathname === "/" && cardArea) {
+        const y = cardArea.height * top / 100;
+        const drawingHeight = cropHeight * drawingWidth / cropWidth;
+        // Reserve the entire card grid, including the space used during its flip.
+        if (y - 30 < cardArea.bottom && y + drawingHeight + 30 > cardArea.top) {
+          const slot = relocated++;
+          if (slot > 2) return null;
+          drawingWidth = 60;
+          drawingTop = `${cardArea.bottom + 18}px`;
+          drawingLeft = `${[16, 49, 80][slot]}%`;
+        }
+      }
+      const scale = drawingWidth / cropWidth;
       return <span key={index} className="crayon-doodle" style={{
-        left: `${left + (index % 2 ? -offset : offset)}%`, top: `${top}%`,
-        width, height: cropHeight * scale,
+        left: drawingLeft, top: drawingTop,
+        width: drawingWidth, height: cropHeight * scale,
         backgroundImage: `url(${import.meta.env.BASE_URL}crayon-margins.png)`,
         backgroundSize: `${1536 * scale}px ${1024 * scale}px`,
         backgroundPosition: `${-x * scale}px ${-y * scale}px`,
