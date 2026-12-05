@@ -17,9 +17,11 @@ const FEATURED_PROGRAM_NAMES = {
 export default function Index() {
   const navigate = useNavigate();
   const [spotlights, setSpotlights] = useState<Program[]>([]);
+  const [programsReady, setProgramsReady] = useState(false);
+  const [heroReady, setHeroReady] = useState(false);
   useEffect(() => {
     let active = true;
-    fetchPrograms().then((programs) => { if (active) setSpotlights(programs); }).catch(() => {});
+    fetchPrograms().then((programs) => { if (active) setSpotlights(programs); }).catch(() => {}).finally(() => { if (active) setProgramsReady(true); });
     return () => { active = false; };
   }, []);
   const [search, setSearch] = useState("");
@@ -53,9 +55,9 @@ export default function Index() {
 
   return (
     <>
-      <section className="relative z-20 bg-background pt-20 pb-16 md:pt-28 md:pb-20">
+      <section data-crayon-ready={programsReady && heroReady} className="relative z-20 bg-background pt-20 pb-16 md:pt-28 md:pb-20">
         <div className="container text-center">
-          <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
+          <motion.h1 onAnimationComplete={() => setHeroReady(true)} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
             className="mx-auto max-w-5xl text-[clamp(3rem,6.8vw,6rem)] font-semibold leading-[1.04] tracking-[-0.055em]">
             A better home.<br />More within reach.
           </motion.h1>

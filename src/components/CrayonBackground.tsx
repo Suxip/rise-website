@@ -27,8 +27,14 @@ export default function CrayonBackground() {
     if (pathname !== "/") { setLayout(undefined); return; }
     const main = document.querySelector("main");
     if (!main) return;
+    const hero = main.querySelector('[data-crayon-ready]');
+    let disposed = false;
+    let measuredWidth: number | undefined;
+    let frame = 0;
+    let queued = false;
     const measure = () => {
       const rect = main.getBoundingClientRect();
+      measuredWidth = rect.width;
       const elements = main.querySelectorAll('.category-flashcard, section.bg-muted, article, h1, h2, p, input, button');
       const blocked = Array.from(elements).filter(element => !element.closest('.category-flashcard')).concat(Array.from(main.querySelectorAll('.category-flashcard'))).map(element => {
         const box = element.getBoundingClientRect();
@@ -36,11 +42,29 @@ export default function CrayonBackground() {
       }).filter(box => box.right > box.left && box.bottom > box.top);
       setLayout({ width: rect.width, height: rect.height, blocked });
     };
-    const observer = new ResizeObserver(measure);
+    const schedule = () => {
+      if (disposed || queued || hero?.getAttribute('data-crayon-ready') !== 'true') return;
+      const width = main.getBoundingClientRect().width;
+      if (measuredWidth === width) return;
+      queued = true;
+      // Content readiness includes the data request and hero entrance animation.
+      // Font readiness and two frames let the final layout reach the browser.
+      (document.fonts?.ready ?? Promise.resolve()).then(() => {
+        if (disposed) return;
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => {
+            queued = false;
+            if (!disposed) measure();
+          });
+        });
+      });
+    };
+    const observer = new ResizeObserver(schedule);
     observer.observe(main);
-    main.querySelectorAll('section').forEach(section => observer.observe(section));
-    measure();
-    return () => observer.disconnect();
+    const readiness = new MutationObserver(schedule);
+    if (hero) readiness.observe(hero, { attributes: true, attributeFilter: ['data-crayon-ready'] });
+    schedule();
+    return () => { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); readiness.disconnect(); };
   }, [pathname]);
   // Never paint the fallback percentage positions on the homepage. Measure
   // synchronously before the browser paints, including after route changes.
