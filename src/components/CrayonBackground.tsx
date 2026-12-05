@@ -22,22 +22,27 @@ const PLACEMENTS = [
 
 export default function CrayonBackground() {
   const { pathname } = useLocation();
-  const [cardArea, setCardArea] = useState<{ top: number; bottom: number; height: number; width: number }>();
+  const [layout, setLayout] = useState<{ width: number; height: number; blocked: { left: number; top: number; right: number; bottom: number }[] }>();
   useEffect(() => {
-    if (pathname !== "/") { setCardArea(undefined); return; }
+    if (pathname !== "/") { setLayout(undefined); return; }
     const main = document.querySelector("main");
-    const grid = document.querySelector('[aria-label="Browse federal programs by category"] > div');
-    if (!main || !grid) return;
+    if (!main) return;
     const measure = () => {
-      const mainRect = main.getBoundingClientRect();
-      const rect = grid.getBoundingClientRect();
-      setCardArea({ top: rect.top - mainRect.top, bottom: rect.bottom - mainRect.top, height: mainRect.height, width: mainRect.width });
+      const rect = main.getBoundingClientRect();
+      const elements = main.querySelectorAll('.category-flashcard, section.bg-muted, article, h1, h2, p, input, button');
+      const blocked = Array.from(elements).filter(element => !element.closest('.category-flashcard')).concat(Array.from(main.querySelectorAll('.category-flashcard'))).map(element => {
+        const box = element.getBoundingClientRect();
+        return { left: box.left - rect.left - 16, top: box.top - rect.top - 16, right: box.right - rect.left + 16, bottom: box.bottom - rect.top + 16 };
+      }).filter(box => box.right > box.left && box.bottom > box.top);
+      setLayout({ width: rect.width, height: rect.height, blocked });
     };
     const observer = new ResizeObserver(measure);
-    observer.observe(main); observer.observe(grid); measure();
+    observer.observe(main);
+    main.querySelectorAll('section').forEach(section => observer.observe(section));
+    measure();
     return () => observer.disconnect();
   }, [pathname]);
-  let relocated = 0;
+  const occupied = layout ? [...layout.blocked] : [];
   // A small page-specific offset avoids the same arrangement on every route.
   const offset = pathname.length % 5;
   return <div className="crayon-scatter" aria-hidden="true">
@@ -46,17 +51,32 @@ export default function CrayonBackground() {
       let drawingWidth = width as number;
       let drawingLeft: string = `${left + (index % 2 ? -offset : offset)}%`;
       let drawingTop: string = `${top}%`;
-      if (pathname === "/" && cardArea) {
-        const y = cardArea.height * top / 100;
-        const drawingHeight = cropHeight * drawingWidth / cropWidth;
-        // Reserve the entire card grid, including the space used during its flip.
-        if (y - 30 < cardArea.bottom && y + drawingHeight + 30 > cardArea.top) {
-          const slot = relocated++;
-          if (slot > 2) return null;
-          drawingWidth = 60;
-          drawingTop = `${cardArea.bottom + 18}px`;
-          drawingLeft = `${[16, 49, 80][slot]}%`;
+      if (pathname === "/" && layout) {
+        // Keep the original drawing size, accounting for rotation, and find actual
+        // whitespace around both the cards and the page copy instead of a fixed row.
+        const angle = Math.abs(rotation) * Math.PI / 180;
+        const height = cropHeight * drawingWidth / cropWidth;
+        const boxWidth = drawingWidth * Math.cos(angle) + height * Math.sin(angle);
+        const boxHeight = height * Math.cos(angle) + drawingWidth * Math.sin(angle);
+        const originX = layout.width * (left + (index % 2 ? -offset : offset)) / 100;
+        const originY = layout.height * top / 100;
+        const free = (x: number, y: number) => x >= 8 && y >= 8 && x + boxWidth <= layout.width - 8 && y + boxHeight <= layout.height - 8 && !occupied.some(box => x < box.right && x + boxWidth > box.left && y < box.bottom && y + boxHeight > box.top);
+        let position = free(originX, originY) ? { x: originX, y: originY } : undefined;
+        if (!position) {
+          let distance = Infinity;
+          for (let y = 16; y + boxHeight < layout.height - 8; y += 32) {
+            for (let x = 16; x + boxWidth < layout.width - 8; x += 24) {
+              if (!free(x, y)) continue;
+              const score = (x - originX) ** 2 + (y - originY) ** 2;
+              if (score < distance) { position = { x, y }; distance = score; }
+            }
+          }
         }
+        // On narrow screens omit a doodle if it cannot fit without covering content.
+        if (!position) return null;
+        occupied.push({ left: position.x - 12, top: position.y - 12, right: position.x + boxWidth + 12, bottom: position.y + boxHeight + 12 });
+        drawingLeft = `${position.x + (boxWidth - drawingWidth) / 2}px`;
+        drawingTop = `${position.y + (boxHeight - height) / 2}px`;
       }
       const scale = drawingWidth / cropWidth;
       return <span key={index} className="crayon-doodle" style={{
